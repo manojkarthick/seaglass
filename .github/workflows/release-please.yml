@@ -59,3 +59,78 @@ jobs:
       - name: Publish to npm via OIDC trusted publishing
         if: steps.check.outputs.exists == 'false'
         run: npm publish --provenance --access public
+
+  homebrew:
+    needs: [release-please, publish]
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch npm tarball and compute SHA256
+        id: tarball
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          TARBALL_URL="https://registry.npmjs.org/seaglass/-/seaglass-${VERSION}.tgz"
+          for i in $(seq 1 10); do
+            if curl -fsSL "${TARBALL_URL}" -o seaglass.tgz; then
+              break
+            fi
+            if [ "$i" -eq 10 ]; then
+              echo "Failed to download ${TARBALL_URL}" >&2
+              exit 1
+            fi
+            sleep 5
+          done
+          SHA256=$(sha256sum seaglass.tgz | awk '{print $1}')
+          echo "url=${TARBALL_URL}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: manojkarthick/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+
+      - name: Update Homebrew formula
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+          TARBALL_URL: ${{ steps.tarball.outputs.url }}
+          SHA256: ${{ steps.tarball.outputs.sha256 }}
+        run: |
+          cat <<EOF > homebrew-tap/Formula/seaglass.rb
+          class Seaglass < Formula
+            desc "Browserless Mermaid-to-SVG and high-DPI PNG CLI powered by Pele and resvg"
+            homepage "https://github.com/manojkarthick/seaglass"
+            url "${TARBALL_URL}"
+            sha256 "${SHA256}"
+            license "MIT"
+
+            depends_on "node"
+
+            def install
+              system "npm", "install", *std_npm_args
+              bin.install_symlink libexec.glob("bin/*")
+            end
+
+            test do
+              assert_match version.to_s, shell_output("#{bin}/seaglass --version")
+            end
+          end
+          EOF
+
+      - name: Commit and push formula to homebrew-tap
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        working-directory: homebrew-tap
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/seaglass.rb
+          if git diff --cached --quiet; then
+            echo "Formula/seaglass.rb already up to date"
+            exit 0
+          fi
+          git commit -m "chore(seaglass): bump to v${VERSION}"
+          git push
