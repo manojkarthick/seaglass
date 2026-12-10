@@ -16,10 +16,13 @@ Requires Node.js `>=20`.
 
 ```bash
 # Run on demand
-pnpm dlx seaglass render diagram.mmd -o diagram.png --theme atlassian
+pnpm dlx @manojkarthick/seaglass render diagram.mmd -o diagram.png --theme atlassian
 
-# Or install globally
-pnpm add -g seaglass
+# Or install globally via pnpm
+pnpm add -g @manojkarthick/seaglass
+
+# Or install via Homebrew
+brew install manojkarthick/tap/seaglass
 ```
 
 ### Examples
@@ -94,7 +97,7 @@ seaglass --version | -v
 ## Programmatic Usage
 
 ```ts
-import { renderDiagram, extractMermaidBlocks } from "seaglass";
+import { renderDiagram, extractMermaidBlocks } from "@manojkarthick/seaglass";
 
 const result = renderDiagram("flowchart LR\n  A --> B", {
   theme: "atlassian",

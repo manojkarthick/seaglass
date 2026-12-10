@@ -72,7 +72,7 @@ jobs:
         env:
           VERSION: ${{ needs.release-please.outputs.version }}
         run: |
-          TARBALL_URL="https://registry.npmjs.org/seaglass/-/seaglass-${VERSION}.tgz"
+          TARBALL_URL="https://registry.npmjs.org/@manojkarthick/seaglass/-/seaglass-${VERSION}.tgz"
           for i in $(seq 1 10); do
             if curl -fsSL "${TARBALL_URL}" -o seaglass.tgz; then
               break
