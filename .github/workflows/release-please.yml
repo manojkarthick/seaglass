@@ -73,15 +73,15 @@ jobs:
           VERSION: ${{ needs.release-please.outputs.version }}
         run: |
           TARBALL_URL="https://registry.npmjs.org/@manojkarthick/seaglass/-/seaglass-${VERSION}.tgz"
-          for i in $(seq 1 10); do
+          for i in $(seq 1 30); do
             if curl -fsSL "${TARBALL_URL}" -o seaglass.tgz; then
               break
             fi
-            if [ "$i" -eq 10 ]; then
-              echo "Failed to download ${TARBALL_URL}" >&2
+            if [ "$i" -eq 30 ]; then
+              echo "Failed to download ${TARBALL_URL} after 5 minutes" >&2
               exit 1
             fi
-            sleep 5
+            sleep 10
           done
           SHA256=$(sha256sum seaglass.tgz | awk '{print $1}')
           echo "url=${TARBALL_URL}" >> "$GITHUB_OUTPUT"
