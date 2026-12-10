@@ -1,6 +1,6 @@
 {
   "name": "@manojkarthick/seaglass",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Browserless Mermaid-to-SVG and high-DPI PNG CLI powered by Pele and @resvg/resvg-js, with resolved theming, bundled deterministic fonts, and Markdown block extraction.",
   "type": "module",
   "license": "MIT",
