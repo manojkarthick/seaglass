@@ -1,11 +1,13 @@
-name: Release
+name: Release Please
 
 on:
   push:
     branches: [main]
 
+# Two quick pushes to main would otherwise run release-please side by side
+# and race on the release PR. Queue them; never cancel a run mid-publish.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-please
   cancel-in-progress: false
 
 jobs:
@@ -13,15 +15,21 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write
       pull-requests: write
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: googleapis/release-please-action@v4
-        id: release
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
 
+  # Tags created with GITHUB_TOKEN trigger no other workflow, so publishing
+  # runs here instead of on a tag push or a published release.
   publish:
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'

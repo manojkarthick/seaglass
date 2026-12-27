@@ -198,7 +198,7 @@ seaglass/
 └── .github/
     └── workflows/
         ├── ci.yml               # Typecheck, lint, vitest on macOS + Ubuntu (Node 20, 22)
-        └── release-please.yml   # Automated versioning + npm OIDC publish
+        └── release.yml          # Automated versioning + npm OIDC publish
 ```
 
 ## 8. Verification & Test Plan
