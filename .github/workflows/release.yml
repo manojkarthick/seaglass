@@ -37,6 +37,10 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    outputs:
+      tarball_url: ${{ steps.tarball.outputs.url }}
+      tarball_sha256: ${{ steps.tarball.outputs.sha256 }}
+      homebrew_updates: ${{ steps.tarball.outputs.updates }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,13 +72,6 @@ jobs:
         if: steps.check.outputs.exists == 'false'
         run: npm publish --provenance --access public
 
-  homebrew:
-    needs: [release-please, publish]
-    if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
       - name: Fetch npm tarball and compute SHA256
         id: tarball
         env:
@@ -104,53 +101,27 @@ jobs:
             sleep 10
           done
           SHA256=$(sha256sum seaglass.tgz | awk '{print $1}')
-          echo "url=${TARBALL_URL}" >> "$GITHUB_OUTPUT"
-          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          UPDATES=$(jq -nc \
+            --arg path "Formula/seaglass.rb" \
+            --arg url "${TARBALL_URL}" \
+            --arg sha256 "${SHA256}" \
+            '[{path: $path, url: $url, sha256: $sha256}]')
+          {
+            echo "url=${TARBALL_URL}"
+            echo "sha256=${SHA256}"
+            echo "updates=${UPDATES}"
+          } >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
-        with:
-          repository: manojkarthick/homebrew-tap
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          path: homebrew-tap
-
-      - name: Update Homebrew formula
-        env:
-          VERSION: ${{ needs.release-please.outputs.version }}
-          TARBALL_URL: ${{ steps.tarball.outputs.url }}
-          SHA256: ${{ steps.tarball.outputs.sha256 }}
-        run: |
-          cat <<EOF > homebrew-tap/Formula/seaglass.rb
-          class Seaglass < Formula
-            desc "Browserless Mermaid-to-SVG and high-DPI PNG CLI powered by Pele and resvg"
-            homepage "https://github.com/manojkarthick/seaglass"
-            url "${TARBALL_URL}"
-            sha256 "${SHA256}"
-            license "MIT"
-
-            depends_on "node"
-
-            def install
-              system "npm", "install", *std_npm_args
-              bin.install_symlink libexec.glob("bin/*")
-            end
-
-            test do
-              assert_match version.to_s, shell_output("#{bin}/seaglass --version")
-            end
-          end
-          EOF
-
-      - name: Commit and push formula to homebrew-tap
-        env:
-          VERSION: ${{ needs.release-please.outputs.version }}
-        working-directory: homebrew-tap
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/seaglass.rb
-          if git diff --cached --quiet; then
-            echo "Formula/seaglass.rb already up to date"
-            exit 0
-          fi
-          git commit -m "chore(seaglass): bump to v${VERSION}"
-          git push
+  homebrew:
+    needs: [release-please, publish]
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: read
+    uses: manojkarthick/homebrew-tap/.github/workflows/bump-tap.yml@master
+    with:
+      tap-repo: manojkarthick/homebrew-tap
+      version: ${{ needs.release-please.outputs.version }}
+      updates: ${{ needs.publish.outputs.homebrew_updates }}
+      commit-message: "chore: update seaglass formula to ${{ needs.release-please.outputs.version }}"
+    secrets:
+      tap-token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
